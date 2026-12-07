@@ -15,6 +15,7 @@ Outputs per run (all under releases/):
   - license.html / disclaimer.html / about.html
 """
 import json
+import gzip
 import html
 import sys
 import urllib.request
@@ -34,7 +35,6 @@ DAILY_DIR = RELEASES / "daily"
 DAILY_DIR.mkdir(exist_ok=True)
 FONTS_CSS = DIST / "fonts.css"  # 由 build_fonts_css.py 生成，引用 dist/fonts/*.woff2（不内嵌）
 
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 AIHOT_HOME = "aihot.news"   # v1.11.0：信息源已改名（原 aihot.virxact.com，旧域仍可解析）
 AIHOT_BASE = f"https://{AIHOT_HOME}"
 
@@ -54,7 +54,8 @@ BEIJING = timezone(timedelta(hours=8))
 # v1.2.0：①换用 SN_logo-2.png 新 logo；②副标题破折号改为两个字符宽横线；
 #         ③金色分割线拉长并与内容区对齐；④早中晚改为代码块样式并高亮当前时段；
 #         ⑤右上角增加最近一个月日报历史入口；⑥增加导出功能（PNG/HTML/Markdown/CSV/PDF）
-VERSION = "1.12.2"
+VERSION = "1.12.3"
+UA = f"shennan-ai-daily/{VERSION}"
 
 # 项目仓库地址（GitHub Pages 上线后生效；footer 的 LICENSE / 仓库地址 / README 链接依赖此值）
 REPO_URL = "https://github.com/shennan-pro/shennan-ai-daily"
@@ -88,9 +89,15 @@ ROMAN_LIST = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "�
 
 # ---------- helpers ----------
 def fetch_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip"})
     with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read().decode("utf-8"))
+        body = r.read()
+        encoding = r.headers.get("Content-Encoding", "identity").strip().lower()
+        if encoding == "gzip":
+            body = gzip.decompress(body)
+        elif encoding not in ("", "identity"):
+            raise ValueError(f"Unsupported Content-Encoding: {encoding}")
+        return json.loads(body.decode("utf-8"))
 
 
 def fetch_report(url):
